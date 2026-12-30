@@ -152,23 +152,33 @@ function render(){const b=$('board');b.style.gridTemplateColumns=`repeat(${N},1f
 function pushHistory(){history.push(JSON.stringify(state));if(history.length>200)history.shift()}
 function setCell(r,c,v){if(state[r][c]===v)return;state[r][c]=v;render()}
 const board=$('board');
-let tapTimer=null,tapState=0;
+let tapTimer=null,tapState=0,dragStart=null,dragMoved=false,dragHistory=false,downX=0,downY=0;
+function paintDrag(r,c){if(locked.has(r+','+c))return;
+ if(state[r][c]===0){if(!dragHistory){pushHistory();dragHistory=true}setCell(r,c,1)}}
 board.addEventListener('pointerdown',e=>{const cell=e.target.closest('.cell');if(!cell)return;e.preventDefault();
  const r=+cell.dataset.r,c=+cell.dataset.c,now=Date.now();if(locked.has(r+','+c))return;
- if(now-lastTap<350&&lastCell===r+','+c&&tapState===0){clearTimeout(tapTimer);lastTap=0;lastCell='';pushHistory();
+ if(now-lastTap<350&&lastCell===r+','+c&&tapState===0){clearTimeout(tapTimer);lastTap=0;lastCell='';dragging=false;dragVal=null;dragStart=null;pushHistory();
   if(state[r][c]===2){setCell(r,c,0);return}
   if(solution[r]!==c){lives--;setCell(r,c,3);
    $('msg').textContent=lives>0?'💔 Carinha no lugar errado! Restam '+lives+' vidas.':'💀 Acabaram as vidas! Reiniciando o nível...';
    if(lives<=0)setTimeout(newGame,1600);return}
   setCell(r,c,2);return}
  lastTap=now;lastCell=r+','+c;tapState=state[r][c];dragging=true;dragVal=tapState===0?1:null;
+ dragStart=[r,c];dragMoved=false;dragHistory=false;downX=e.clientX;downY=e.clientY;
  if(tapState!==0){clearTimeout(tapTimer);pushHistory();setCell(r,c,0);return}
- clearTimeout(tapTimer);tapTimer=setTimeout(()=>{pushHistory();
-  setCell(r,c,state[r][c]===1?0:state[r][c]===2?0:1)},300)});
-board.addEventListener('pointermove',e=>{if(!dragging||dragVal===null)return;
- const el=document.elementFromPoint(e.clientX,e.clientY);const cell=el&&el.closest?el.closest('.cell'):null;if(!cell)return;
- const r=+cell.dataset.r,c=+cell.dataset.c;if(state[r][c]===0)setCell(r,c,1)});
-addEventListener('pointerup',()=>{dragging=false;dragVal=null});
+ clearTimeout(tapTimer);tapTimer=setTimeout(()=>{if(dragMoved)return;pushHistory();setCell(r,c,1)},300)});
+board.addEventListener('pointermove',e=>{if(!dragging||dragVal===null||!dragStart)return;e.preventDefault();
+ const el=document.elementFromPoint(e.clientX,e.clientY);const cell=el&&el.closest?el.closest('.cell'):null;
+ if(!dragMoved){const far=Math.hypot(e.clientX-downX,e.clientY-downY)>8;
+  const other=cell&&(+cell.dataset.r!==dragStart[0]||+cell.dataset.c!==dragStart[1]);
+  if(!far&&!other)return;
+  dragMoved=true;clearTimeout(tapTimer);lastTap=0;lastCell='';paintDrag(dragStart[0],dragStart[1])}
+ if(!cell)return;
+ paintDrag(+cell.dataset.r,+cell.dataset.c)});
+function endPointer(){if(dragMoved){clearTimeout(tapTimer);lastTap=0;lastCell=''}
+ dragging=false;dragVal=null;dragStart=null;dragMoved=false}
+addEventListener('pointerup',endPointer);
+addEventListener('pointercancel',endPointer);
 $('undo').onclick=()=>{if(history.length&&inv.undo>0){inv.undo--;state=JSON.parse(history.pop());render()}};
 $('restart').onclick=()=>{pushHistory();state=Array.from({length:N},()=>Array(N).fill(0));locked.forEach(k=>{const[r,c]=k.split(',').map(Number);state[r][c]=2});render()};
 $('hint').onclick=()=>{if(inv.hint<=0)return;const missing=[];for(let r=0;r<N;r++)if(state[r][solution[r]]!==2)missing.push(r);
