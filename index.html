@@ -40,8 +40,10 @@ button:active{transform:scale(.96)}
 #win .card{background:#0b2a5ecc;border:2px solid #00f5d4;border-radius:24px;padding:26px 30px;text-align:center;box-shadow:0 0 40px #00f5d488;max-width:90vw}
 #win img{width:100px;height:124px;object-fit:contain;filter:drop-shadow(0 0 16px #ffd60a)}
 #win h2{margin:8px 0;font-size:30px}
+#sound{position:fixed;top:8px;right:10px;z-index:4;width:40px;height:40px;padding:0;border-radius:50%;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
 </style></head><body>
 <header><img id="logo" alt="Marcelo"><h1>MarceloDoku</h1></header>
+<button id="sound" title="Ligar/desligar som" aria-label="Ligar/desligar som">🔊</button>
 <div class="sub">Um Marcelo por cor, por linha e por coluna. Nenhum Marcelo pode encostar no outro, nem na diagonal.</div>
 <div class="bar">
 <span class="pill" id="level"></span><span class="pill" id="count"></span><span class="pill" id="lives"></span><span class="pill" id="time">0:00</span>
@@ -54,7 +56,7 @@ button:active{transform:scale(.96)}
 <button id="undo" title="Voltar uma jogada">↩ <span id="nUndo"></span></button>
 </div>
 <div id="msg"></div>
-<p class="help">Um toque marca ou apaga o ✕. Dois toques colocam o Marcelo. Arrastar marca vários ✕ de uma vez. <span style="opacity:.6">v5</span></p>
+<p class="help">Um toque marca ou apaga o ✕. Dois toques colocam o Marcelo. Arrastar marca vários ✕ de uma vez. <span style="opacity:.6">v6</span></p>
 <div id="lose"><div class="card"><img id="loseimg" alt="Marcelo triste"><div class="hearts">💔💔💔</div><h2>Mais uma tentativa!</h2><p>Acabaram as 5 vidas, Marcelo. Respira e tenta de novo.</p><button id="retry" style="font-size:18px;padding:12px 26px">Recomeçar</button></div></div>
 <div id="win"><div class="card"><img id="winimg" alt="Marcelo"><h2>🎉 Nível completo!</h2><p id="wintext"></p><button id="next" style="font-size:18px;padding:12px 26px">Próximo nível ▶</button></div></div>
 <script>
@@ -122,6 +124,33 @@ function pickPuzzle(lv){const base=POOL[(lv-1)%POOL.length],v=Math.floor((lv-1)/
  const perm=[0,1,2,3,4,5,6,7,8];for(let i=8;i>0;i--){const j=Math.floor(rndS()*(i+1));[perm[i],perm[j]]=[perm[j],perm[i]]}
  for(let r=0;r<9;r++)for(let c=0;c<9;c++)reg2[r][c]=perm[reg2[r][c]];
  return{sol:sol2,reg:reg2}}
+
+// ---- Sons (WebAudio, sem arquivo externo) ----
+let soundOn=localStorage.getItem('marcelodoku-sound')!=='0';
+let actx=null,master=null,lastDragSound=0,dragPaintCount=0;
+function audio(){try{
+ if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  actx=new AC();master=actx.createGain();master.gain.value=.55;master.connect(actx.destination)}
+ if(actx.state==='suspended')actx.resume();
+ return actx}catch(_){return null}}
+function tone(f0,f1,dur,type,vol,delay){if(!soundOn)return;const ctx=audio();if(!ctx)return;
+ try{const t=ctx.currentTime+(delay||0),o=ctx.createOscillator(),g=ctx.createGain();
+ o.type=type||'sine';o.frequency.setValueAtTime(f0,t);
+ if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.15,t+.012);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.03)}catch(_){}}
+const sndPop=()=>tone(520,780,.08,'sine',.16);
+const sndDrag=()=>{const now=performance.now();if(now-lastDragSound<45)return;lastDragSound=now;
+ dragPaintCount++;const f=Math.min(920,500+dragPaintCount*22);tone(f,f*1.25,.055,'triangle',.065)};
+const sndErase=()=>tone(320,170,.09,'sine',.11);
+const sndFace=()=>{tone(659,659,.13,'triangle',.17);tone(880,880,.18,'triangle',.17,.09)};
+const sndError=()=>{tone(220,150,.24,'triangle',.16);tone(147,110,.26,'sine',.12,.02)};
+const sndWin=()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,i===3?.34:.15,'triangle',.18,i*.11));
+const sndLose=()=>[392,330,262].forEach((f,i)=>tone(f,f*.94,.27,'triangle',.15,i*.2));
+const sndClick=()=>tone(720,720,.045,'sine',.07);
+function paintSoundBtn(){$('sound').textContent=soundOn?'🔊':'🔇';$('sound').style.opacity=soundOn?'1':'.55'}
+addEventListener('pointerdown',()=>{if(soundOn)audio()},{passive:true});
 function sizeFor(lv){return 9}
 function newGame(){N=sizeFor(level);const g=pickPuzzle(level);solution=g.sol;regions=g.reg;
  state=Array.from({length:N},()=>Array(N).fill(0));history=[];
@@ -151,7 +180,7 @@ function render(){const b=$('board');b.style.gridTemplateColumns=`repeat(${N},1f
  $('level').textContent='Nível '+level;
  $('count').textContent='Marcelos '+faces.length+'/'+N;$('lives').textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(Math.max(0,5-lives));saveInv();
  if(faces.length===N&&bad.size===0){clearInterval(timer);
-  if(!won){won=true;inv.hint+=2;inv.cat+=2;inv.undo+=2;saveInv()}
+  if(!won){won=true;inv.hint+=2;inv.cat+=2;inv.undo+=2;saveInv();sndWin()}
   $('wintext').textContent='Tempo: '+$('time').textContent+' · Nível '+level+' vencido! Você ganhou +2 dicas, +2 Marcelos e +2 voltar.';
   setTimeout(()=>$('win').style.display='flex',350)}
  else if(bad.size)$('msg').textContent='⚠️ Tem Marcelo encostando ou repetindo cor, linha ou coluna.';
@@ -160,17 +189,17 @@ function pushHistory(){history.push(JSON.stringify(state));if(history.length>200
 function setCell(r,c,v){if(state[r][c]===v)return;state[r][c]=v;render()}
 const board=$('board');
 let activePointer=null,dragMoved=false,dragHistory=false,downCell=null,lastPaintTap=0,lastPaintCell='',pending=null;
-function paintDrag(r,c){if(locked.has(r+','+c))return;
- if(state[r][c]===0){if(!dragHistory){pushHistory();dragHistory=true}setCell(r,c,1)}}
+function paintDrag(r,c,fromDrag){if(locked.has(r+','+c))return;
+ if(state[r][c]===0){if(!dragHistory){pushHistory();dragHistory=true}setCell(r,c,1);if(fromDrag)sndDrag();else sndPop()}}
 function faceAttempt(r,c){
- if(solution[r]!==c){lives--;setCell(r,c,3);
+ if(solution[r]!==c){lives--;sndError();setCell(r,c,3);
   $('msg').textContent=lives>0?'💔 Carinha no lugar errado! Restam '+lives+' vidas.':'💀 Acabaram as vidas! Reiniciando o nível...';
-  if(lives<=0)setTimeout(()=>{$('lose').style.display='flex'},700);return}
- setCell(r,c,2)}
+  if(lives<=0)setTimeout(()=>{$('lose').style.display='flex';sndLose()},700);return}
+ sndFace();setCell(r,c,2)}
 board.addEventListener('pointerdown',e=>{const cell=e.target.closest('.cell');if(!cell)return;e.preventDefault();
  if(activePointer!==null)return;
  const r=+cell.dataset.r,c=+cell.dataset.c,now=Date.now();if(locked.has(r+','+c))return;
- activePointer=e.pointerId;dragMoved=false;dragHistory=false;downCell=[r,c];dragging=true;pending=null;
+ activePointer=e.pointerId;dragMoved=false;dragHistory=false;dragPaintCount=0;downCell=[r,c];dragging=true;pending=null;
  try{board.setPointerCapture(e.pointerId)}catch(_){}
  if(now-lastPaintTap<400&&lastPaintCell===r+','+c&&state[r][c]===1){pending='face';lastPaintTap=0;lastPaintCell='';return}
  lastPaintTap=0;lastPaintCell='';
@@ -180,19 +209,19 @@ board.addEventListener('pointermove',e=>{if(!dragging||activePointer!==e.pointer
  const el=document.elementFromPoint(e.clientX,e.clientY);const cell=el&&el.closest?el.closest('.cell'):null;
  if(!cell)return;const r=+cell.dataset.r,c=+cell.dataset.c;
  if(r!==downCell[0]||c!==downCell[1]){dragMoved=true;pending=null;lastPaintTap=0;lastPaintCell=''}
- if(dragMoved)paintDrag(r,c)});
+ if(dragMoved)paintDrag(r,c,true)});
 function endPointer(e){if(activePointer!==null&&e.pointerId!==undefined&&e.pointerId!==activePointer)return;
  if(!dragMoved&&pending&&downCell){const[r,c]=downCell;
   if(pending==='face')faceAttempt(r,c);
-  else if(pending==='erase'){pushHistory();setCell(r,c,0)}}
+  else if(pending==='erase'){pushHistory();setCell(r,c,0);sndErase()}}
  if(dragMoved){lastPaintTap=0;lastPaintCell=''}
  pending=null;activePointer=null;dragging=false;downCell=null;dragMoved=false}
 addEventListener('pointerup',endPointer);
 addEventListener('pointercancel',e=>{pending=null;endPointer(e)});
 board.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()},true);
-$('undo').onclick=()=>{if(history.length&&inv.undo>0){inv.undo--;state=JSON.parse(history.pop());render()}};
-$('restart').onclick=()=>{pushHistory();state=Array.from({length:N},()=>Array(N).fill(0));locked.forEach(k=>{const[r,c]=k.split(',').map(Number);state[r][c]=2});render()};
-$('hint').onclick=()=>{if(inv.hint<=0)return;const missing=[];for(let r=0;r<N;r++)if(state[r][solution[r]]!==2)missing.push(r);
+$('undo').onclick=()=>{if(history.length&&inv.undo>0){sndClick();inv.undo--;state=JSON.parse(history.pop());render()}};
+$('restart').onclick=()=>{sndClick();pushHistory();state=Array.from({length:N},()=>Array(N).fill(0));locked.forEach(k=>{const[r,c]=k.split(',').map(Number);state[r][c]=2});render()};
+$('hint').onclick=()=>{if(inv.hint<=0)return;sndClick();const missing=[];for(let r=0;r<N;r++)if(state[r][solution[r]]!==2)missing.push(r);
  if(!missing.length){$('msg').textContent='Todos os Marcelos já estão no lugar certo.';return}
  inv.hint--;const r=missing[rnd(missing.length)];render();
  const cell=board.children[r*N+solution[r]];cell.classList.add('hint');
@@ -202,11 +231,13 @@ $('cat').onclick=()=>{if(inv.cat<=0)return;const missing=[];for(let r=0;r<N;r++)
  if(!missing.length){$('msg').textContent='Todos os Marcelos já estão no lugar certo.';return}
  pushHistory();inv.cat--;const r=missing[rnd(missing.length)];
  for(let c=0;c<N;c++)if(state[r][c]===2)state[r][c]=0;
- state[r][solution[r]]=2;render();
+ state[r][solution[r]]=2;sndFace();render();
  const cell=board.children[r*N+solution[r]];cell.classList.add('hint');
  setTimeout(()=>cell.classList.remove('hint'),1600)};
-$('retry').onclick=()=>{$('lose').style.display='none';newGame()};
-$('next').onclick=()=>{level++;localStorage.setItem('marcelodoku-level',level);newGame()};
+$('retry').onclick=()=>{sndClick();$('lose').style.display='none';newGame()};
+$('next').onclick=()=>{sndClick();level++;localStorage.setItem('marcelodoku-level',level);newGame()};
+$('sound').onclick=()=>{soundOn=!soundOn;localStorage.setItem('marcelodoku-sound',soundOn?'1':'0');paintSoundBtn();if(soundOn)sndPop()};
+paintSoundBtn();
 newGame();
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 </script></body></html>
