@@ -41,8 +41,45 @@ button:active{transform:scale(.96)}
 #win img{width:100px;height:124px;object-fit:contain;filter:drop-shadow(0 0 16px #ffd60a)}
 #win h2{margin:8px 0;font-size:30px}
 #sound{position:fixed;top:8px;right:10px;z-index:4;width:40px;height:40px;padding:0;border-radius:50%;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
+
+/* ===== Pacote visual expandido (2027-01-02) — só camada visual ===== */
+#bgfx{position:fixed;inset:-4%;width:108%;height:108%;z-index:0;pointer-events:none}
+header,.sub,.bar,#board,.tools,#msg,.help{position:relative;z-index:2}
+body::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;
+ background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(2,10,40,.55) 100%),
+ linear-gradient(180deg,rgba(255,190,90,.07),transparent 30%,transparent 70%,rgba(0,20,80,.18));
+ animation:exposure 9s ease-in-out infinite alternate}
+@keyframes exposure{from{opacity:.75}to{opacity:1}}
+body::after{content:'';position:fixed;inset:-60px;z-index:3;pointer-events:none;opacity:.05;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+ animation:grain .45s steps(3) infinite}
+@keyframes grain{0%{transform:translate(0,0)}33%{transform:translate(-18px,12px)}66%{transform:translate(14px,-16px)}100%{transform:translate(0,0)}}
+#board{border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 34px rgba(0,187,249,.35),inset 0 0 0 2px rgba(255,255,255,.14)}
+#board::after{content:'';position:absolute;inset:-5px;border-radius:17px;pointer-events:none;z-index:4;
+ border:2px solid rgba(255,255,255,.16);
+ -webkit-mask-image:linear-gradient(115deg,#000 0 82%,transparent 90% 94%,#000 100%),linear-gradient(245deg,#000 0 88%,transparent 93% 96%,#000 100%);
+ -webkit-mask-composite:source-in;mask-composite:intersect}
+.cell{border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.28),inset 1px 0 0 rgba(255,255,255,.12)}
+.cell::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:linear-gradient(135deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.05) 34%,transparent 55%),
+ repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 2px,transparent 2px 5px)}
+.cell img{position:relative;z-index:1;filter:drop-shadow(0 0 9px rgba(255,214,10,.75)) drop-shadow(0 3px 3px rgba(0,0,0,.45));
+ animation:springpop .45s cubic-bezier(.2,1.6,.35,1)}
+.cell .x{position:relative;z-index:1}
+@keyframes springpop{0%{transform:scale(.3) translateY(-14%)}55%{transform:scale(1.14,0.86) translateY(4%)}78%{transform:scale(.95,1.06)}100%{transform:scale(1)}}
+.pill,button{background:linear-gradient(180deg,rgba(28,84,160,.92),rgba(11,42,94,.94));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.35),0 0 12px rgba(0,187,249,.25)}
+button:active{transform:scale(.96) translateY(1px)}
+#glow{position:fixed;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;z-index:1;pointer-events:none;opacity:0;
+ background:radial-gradient(circle,rgba(254,228,64,.34) 0%,rgba(0,245,212,.16) 42%,transparent 70%);transition:opacity .5s}
+#win .card{position:relative;overflow:hidden}
+#win .card::after{content:'';position:absolute;top:38%;left:-30%;width:160%;height:3px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,rgba(120,220,255,.95),#fff,rgba(120,220,255,.95),transparent);
+ filter:blur(1px) drop-shadow(0 0 12px #00bbf9);animation:flare 1.6s ease-in-out infinite alternate}
+@keyframes flare{from{opacity:.25;transform:scaleX(.75)}to{opacity:.95;transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){body::after,body::before,#win .card::after{animation:none}.cell img{animation:none}}
 </style></head><body>
-<header><img id="logo" alt="Marcelo"><h1>MarceloDoku</h1></header>
+<canvas id="bgfx"></canvas><div id="glow"></div><header><img id="logo" alt="Marcelo"><h1>MarceloDoku</h1></header>
 <button id="sound" title="Ligar/desligar som" aria-label="Ligar/desligar som">🔊</button>
 <div class="sub">Um Marcelo por cor, por linha e por coluna. Nenhum Marcelo pode encostar no outro, nem na diagonal.</div>
 <div class="bar">
@@ -56,7 +93,7 @@ button:active{transform:scale(.96)}
 <button id="undo" title="Voltar uma jogada">↩ <span id="nUndo"></span></button>
 </div>
 <div id="msg"></div>
-<p class="help">Um toque marca ou apaga o ✕. Dois toques colocam o Marcelo. Arrastar marca vários ✕ de uma vez. <span style="opacity:.6">v6</span></p>
+<p class="help">Um toque marca ou apaga o ✕. Dois toques colocam o Marcelo. Arrastar marca vários ✕ de uma vez. <span style="opacity:.6">v7</span></p>
 <div id="lose"><div class="card"><img id="loseimg" alt="Marcelo triste"><div class="hearts">💔💔💔</div><h2>Mais uma tentativa!</h2><p>Acabaram as 5 vidas, Marcelo. Respira e tenta de novo.</p><button id="retry" style="font-size:18px;padding:12px 26px">Recomeçar</button></div></div>
 <div id="win"><div class="card"><img id="winimg" alt="Marcelo"><h2>🎉 Nível completo!</h2><p id="wintext"></p><button id="next" style="font-size:18px;padding:12px 26px">Próximo nível ▶</button></div></div>
 <script>
@@ -240,4 +277,38 @@ $('sound').onclick=()=>{soundOn=!soundOn;localStorage.setItem('marcelodoku-sound
 paintSoundBtn();
 newGame();
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-</script></body></html>
+</script>
+<script>
+/* Pacote visual: fundo (poeira, paralaxe, ambientação) + luz dinâmica. Não toca na lógica. */
+(function(){
+ var cv=document.getElementById('bgfx'),ctx=cv.getContext('2d'),W,H,dust=[],stars=[],px=0,py=0,tx=0,ty=0;
+ function size(){W=cv.width=innerWidth*1.08;H=cv.height=innerHeight*1.08}
+ size();addEventListener('resize',size);
+ for(var i=0;i<26;i++)dust.push({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.1,s:.008+Math.random()*.02,o:.12+Math.random()*.3,ph:Math.random()*6.28});
+ for(var j=0;j<46;j++)stars.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.4,o:.1+Math.random()*.35,d:.3+Math.random()*.7});
+ addEventListener('pointermove',function(e){tx=(e.clientX/innerWidth-.5)*14;ty=(e.clientY/innerHeight-.5)*10},{passive:true});
+ var t0=performance.now();
+ function frame(now){var t=(now-t0)/1000;px+=(tx-px)*.04;py+=(ty-py)*.04;
+  ctx.clearRect(0,0,W,H);
+  var g=ctx.createRadialGradient(W*.5+px*2,H*.12,10,W*.5+px*2,H*.12,H*.75);
+  g.addColorStop(0,'rgba(80,180,255,.20)');g.addColorStop(.55,'rgba(30,90,200,.07)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(6,30,80,.35)';
+  ctx.beginPath();ctx.ellipse(W*.16+px*.6,H*1.02,W*.55,H*.20,0,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(W*.88+px*.9,H*1.05,W*.6,H*.24,0,0,6.29);ctx.fill();
+  for(var k=0;k<stars.length;k++){var st=stars[k];
+   ctx.globalAlpha=st.o*(0.7+0.3*Math.sin(t*1.3+k));ctx.fillStyle='#cfeaff';
+   ctx.beginPath();ctx.arc(st.x*W+px*st.d,st.y*H*.7+py*st.d,st.r,0,6.29);ctx.fill()}
+  for(var m=0;m<dust.length;m++){var d=dust[m];
+   var y=((d.y-t*d.s)%1+1)%1, x=d.x+Math.sin(t*.5+d.ph)*.012;
+   ctx.globalAlpha=d.o;ctx.fillStyle='#ffe9a8';
+   ctx.beginPath();ctx.arc(x*W+px*1.4,y*H+py*1.4,d.r,0,6.29);ctx.fill()}
+  ctx.globalAlpha=1;requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ var glow=document.getElementById('glow'),gt=null;
+ document.getElementById('board').addEventListener('pointerdown',function(e){
+  glow.style.left=e.clientX+'px';glow.style.top=e.clientY+'px';glow.style.opacity='1';
+  clearTimeout(gt);gt=setTimeout(function(){glow.style.opacity='0'},650)},{passive:true});
+})();
+</script>
+</body></html>
